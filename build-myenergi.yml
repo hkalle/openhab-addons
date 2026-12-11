@@ -1,0 +1,39 @@
+name: Build myenergi binding
+
+on:
+  push:
+    branches: [myenergi_binding_5.x]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v7
+        with:
+          path: fork
+
+      - name: Check out current openHAB add-ons (build parent)
+        uses: actions/checkout@v7
+        with:
+          repository: openhab/openhab-addons
+          path: addons
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Apply port and build JAR
+        run: |
+          git -C fork apply myenergi-openhab-5.3.patch
+          cp -r fork/bundles/org.openhab.binding.myenergi addons/bundles/
+          cd addons/bundles/org.openhab.binding.myenergi
+          mvn -B spotless:apply clean install
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: myenergi-jar
+          path: addons/bundles/org.openhab.binding.myenergi/target/*.jar
