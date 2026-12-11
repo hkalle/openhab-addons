@@ -1,0 +1,113 @@
+diff --git a/bundles/org.openhab.binding.myenergi/pom.xml b/bundles/org.openhab.binding.myenergi/pom.xml
+index 0697e7c5c0..63a64dcdb6 100644
+--- a/bundles/org.openhab.binding.myenergi/pom.xml
++++ b/bundles/org.openhab.binding.myenergi/pom.xml
+@@ -7,7 +7,7 @@
+   <parent>
+     <groupId>org.openhab.addons.bundles</groupId>
+     <artifactId>org.openhab.addons.reactor.bundles</artifactId>
+-    <version>5.1.0-SNAPSHOT</version>
++    <version>5.3.0-SNAPSHOT</version>
+   </parent>
+ 
+   <artifactId>org.openhab.binding.myenergi</artifactId>
+diff --git a/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiApiClient.java b/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiApiClient.java
+index fda02a92a2..71e64bd86f 100644
+--- a/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiApiClient.java
++++ b/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiApiClient.java
+@@ -24,11 +24,11 @@ import java.util.concurrent.TimeoutException;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.eclipse.jdt.annotation.Nullable;
++import org.eclipse.jetty.client.Authentication;
++import org.eclipse.jetty.client.ContentResponse;
++import org.eclipse.jetty.client.DigestAuthentication;
+ import org.eclipse.jetty.client.HttpClient;
+-import org.eclipse.jetty.client.api.Authentication;
+-import org.eclipse.jetty.client.api.ContentResponse;
+-import org.eclipse.jetty.client.api.Request;
+-import org.eclipse.jetty.client.util.DigestAuthentication;
++import org.eclipse.jetty.client.Request;
+ import org.eclipse.jetty.http.HttpField;
+ import org.eclipse.jetty.http.HttpHeader;
+ import org.eclipse.jetty.http.HttpMethod;
+@@ -441,11 +441,11 @@ public class MyenergiApiClient {
+                         while ((innerLoop < 2) && !client.isStopped()) {
+                             innerLoop++;
+                             Request request = client.newRequest(url.toString()).method(HttpMethod.GET);
+-                            request.header(HttpHeader.ACCEPT, "application/json, text/plain, */*");
+-                            request.header(HttpHeader.ACCEPT_ENCODING, "gzip, deflate");
+-                            request.header(HttpHeader.CONNECTION, "keep-alive");
+-                            request.header(HttpHeader.CONTENT_TYPE, "application/json; utf-8");
+-                            request.header(HttpHeader.USER_AGENT, API_USER_AGENT);
++                            request.headers(headers -> headers.put(HttpHeader.ACCEPT, "application/json, text/plain, */*"));
++                            request.headers(headers -> headers.put(HttpHeader.ACCEPT_ENCODING, "gzip, deflate"));
++                            request.headers(headers -> headers.put(HttpHeader.CONNECTION, "keep-alive"));
++                            request.headers(headers -> headers.put(HttpHeader.CONTENT_TYPE, "application/json; utf-8"));
++                            request.headers(headers -> headers.put(HttpHeader.USER_AGENT, API_USER_AGENT));
+ 
+                             logger.debug("sending API request attempt# {}: {}", innerLoop, url.toString());
+ 
+diff --git a/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiGetHostFromDirector.java b/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiGetHostFromDirector.java
+index b258201c0d..12a0edb048 100644
+--- a/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiGetHostFromDirector.java
++++ b/bundles/org.openhab.binding.myenergi/src/main/java/org/openhab/binding/myenergi/internal/MyenergiGetHostFromDirector.java
+@@ -16,15 +16,13 @@ import java.net.URI;
+ import java.net.URL;
+ import java.util.concurrent.TimeUnit;
+ 
+-import javax.validation.constraints.NotNull;
+-
+ import org.eclipse.jdt.annotation.NonNullByDefault;
++import org.eclipse.jetty.client.Authentication;
++import org.eclipse.jetty.client.AuthenticationStore;
++import org.eclipse.jetty.client.ContentResponse;
++import org.eclipse.jetty.client.DigestAuthentication;
+ import org.eclipse.jetty.client.HttpClient;
+-import org.eclipse.jetty.client.api.Authentication;
+-import org.eclipse.jetty.client.api.AuthenticationStore;
+-import org.eclipse.jetty.client.api.ContentResponse;
+-import org.eclipse.jetty.client.api.Request;
+-import org.eclipse.jetty.client.util.DigestAuthentication;
++import org.eclipse.jetty.client.Request;
+ import org.eclipse.jetty.http.HttpField;
+ import org.eclipse.jetty.http.HttpMethod;
+ import org.openhab.binding.myenergi.internal.exception.ApiException;
+@@ -52,7 +50,7 @@ public class MyenergiGetHostFromDirector {
+      * @return the hostname to be used in the base URI
+      * @throws ApiException
+      */
+-    public String getHostName(@NotNull HttpClient httpClient, @NotNull String hubSerialNumber) throws ApiException {
++    public String getHostName(HttpClient httpClient, String hubSerialNumber) throws ApiException {
+         String directorHostname = "director.myenergi.net";
+         try {
+             URL directorURL = new URI("https", directorHostname, "/", null).toURL();
+diff --git a/bundles/org.openhab.binding.myenergi/src/test/java/org/openhab/binding/myenergi/internal/MyenergiApiClientTest.java b/bundles/org.openhab.binding.myenergi/src/test/java/org/openhab/binding/myenergi/internal/MyenergiApiClientTest.java
+index 7007e3101c..7cddec7c23 100644
+--- a/bundles/org.openhab.binding.myenergi/src/test/java/org/openhab/binding/myenergi/internal/MyenergiApiClientTest.java
++++ b/bundles/org.openhab.binding.myenergi/src/test/java/org/openhab/binding/myenergi/internal/MyenergiApiClientTest.java
+@@ -21,10 +21,10 @@ import java.net.HttpURLConnection;
+ import java.time.DayOfWeek;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
++import org.eclipse.jetty.client.AuthenticationStore;
++import org.eclipse.jetty.client.ContentResponse;
+ import org.eclipse.jetty.client.HttpClient;
+-import org.eclipse.jetty.client.HttpContentResponse;
+-import org.eclipse.jetty.client.HttpRequest;
+-import org.eclipse.jetty.client.api.AuthenticationStore;
++import org.eclipse.jetty.client.Request;
+ import org.eclipse.jetty.http.HttpFields;
+ import org.eclipse.jetty.http.HttpMethod;
+ import org.junit.jupiter.api.BeforeAll;
+@@ -68,8 +68,8 @@ class MyenergiApiClientTest {
+ 
+     private static AuthenticationStore authenticationStore = mock(AuthenticationStore.class);
+     private static HttpClient httpClient = mock(HttpClient.class);
+-    private static HttpRequest request = mock(HttpRequest.class);
+-    private static HttpContentResponse response = mock(HttpContentResponse.class);
++    private static Request request = mock(Request.class);
++    private static ContentResponse response = mock(ContentResponse.class);
+ 
+     private static MyenergiApiClient api = new MyenergiApiClient(httpClient);
+ 
