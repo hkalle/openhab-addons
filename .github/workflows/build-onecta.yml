@@ -2,7 +2,7 @@ name: Build onecta binding
 
 on:
   push:
-    branches: [myenergi_binding_5.x]
+    branches: [main]
 
 jobs:
   build:
