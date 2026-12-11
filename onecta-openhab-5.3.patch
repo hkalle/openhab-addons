@@ -1,0 +1,276 @@
+diff --git a/bundles/org.openhab.binding.onecta/pom.xml b/bundles/org.openhab.binding.onecta/pom.xml
+index 7a3f240a0e..d89f30722e 100644
+--- a/bundles/org.openhab.binding.onecta/pom.xml
++++ b/bundles/org.openhab.binding.onecta/pom.xml
+@@ -13,16 +13,4 @@
+   <artifactId>org.openhab.binding.onecta</artifactId>
+ 
+   <name>openHAB Add-ons :: Bundles :: Onecta Binding</name>
+-  <dependencies>
+-    <dependency>
+-      <groupId>com.fasterxml.jackson.core</groupId>
+-      <artifactId>jackson-annotations</artifactId>
+-      <version>${jackson.annotations.version}</version>
+-    </dependency>
+-    <dependency>
+-      <groupId>com.google.code.gson</groupId>
+-      <artifactId>gson</artifactId>
+-      <version>${gson.version}</version>
+-    </dependency>
+-  </dependencies>
+ </project>
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/api/OnectaConnectionClient.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/api/OnectaConnectionClient.java
+index e920b1c8a9..46c496935f 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/api/OnectaConnectionClient.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/api/OnectaConnectionClient.java
+@@ -19,12 +19,11 @@ import java.util.concurrent.ExecutionException;
+ import java.util.concurrent.TimeUnit;
+ import java.util.concurrent.TimeoutException;
+ 
+-import javax.ws.rs.core.MediaType;
++import jakarta.ws.rs.core.MediaType;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+-import org.eclipse.jetty.client.HttpContentResponse;
+-import org.eclipse.jetty.client.api.Response;
+-import org.eclipse.jetty.client.util.StringContentProvider;
++import org.eclipse.jetty.client.ContentResponse;
++import org.eclipse.jetty.client.StringRequestContent;
+ import org.eclipse.jetty.http.HttpHeader;
+ import org.eclipse.jetty.http.HttpMethod;
+ import org.eclipse.jetty.http.HttpStatus;
+@@ -95,18 +94,20 @@ public class OnectaConnectionClient {
+         return onectaSignInClient.isOnline();
+     }
+ 
+-    private Response doBearerRequestGet(Boolean refreshed) throws DaikinCommunicationException {
+-        Response response = null;
++    private ContentResponse doBearerRequestGet(Boolean refreshed) throws DaikinCommunicationException {
++        ContentResponse response = null;
+         logger.debug("doBearerRequestGet : Accesstoken refreshed {}", refreshed.toString());
+         try {
+             String testUrl = getBaseUrl("");
++            String authorization = String.format(HTTPHEADER_BEARER, onectaSignInClient.getToken());
+             response = onectaConfiguration.getHttpClient().newRequest(testUrl).method(HttpMethod.GET)
+-                    .header(HttpHeader.AUTHORIZATION, String.format(HTTPHEADER_BEARER, onectaSignInClient.getToken()))
+-                    .header(HttpHeader.USER_AGENT, USER_AGENT_VALUE)
+-                    .header(HTTPHEADER_X_API_KEY, HTTPHEADER_X_API_KEY_VALUE).timeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
++                    .headers(headers -> headers.put(HttpHeader.AUTHORIZATION, authorization)
++                    .put(HttpHeader.USER_AGENT, USER_AGENT_VALUE)
++                    .put(HTTPHEADER_X_API_KEY, HTTPHEADER_X_API_KEY_VALUE))
++                    .timeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
+                     .send();
+ 
+-            logger.trace("Resonse : {}", ((HttpContentResponse) response).getContentAsString());
++            logger.trace("Resonse : {}", response.getContentAsString());
+             logger.debug("Headers : {}", response.getHeaders().toString());
+ 
+             if (response.getStatus() == HttpStatus.UNAUTHORIZED_401 && !refreshed) {
+@@ -130,23 +131,25 @@ public class OnectaConnectionClient {
+         return response;
+     }
+ 
+-    private Response doBearerRequestPatch(String url, Object body) {
++    private ContentResponse doBearerRequestPatch(String url, Object body) {
+         return doBearerRequestPatch(url, body, false);
+     }
+ 
+-    private Response doBearerRequestPatch(String url, Object body, Boolean refreshed) {
+-        Response response = null;
++    private ContentResponse doBearerRequestPatch(String url, Object body, Boolean refreshed) {
++        ContentResponse response = null;
+         try {
++            String authorization = String.format(HTTPHEADER_BEARER, onectaSignInClient.getToken());
+             response = onectaConfiguration.getHttpClient().newRequest(url).method(HttpMethod.PATCH)
+-                    .content(new StringContentProvider(new Gson().toJson(body)), MediaType.APPLICATION_JSON)
+-                    .header(HttpHeader.AUTHORIZATION, String.format(HTTPHEADER_BEARER, onectaSignInClient.getToken()))
+-                    .header(HttpHeader.USER_AGENT, USER_AGENT_VALUE)
+-                    .header(HTTPHEADER_X_API_KEY, HTTPHEADER_X_API_KEY_VALUE).timeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
++                    .body(new StringRequestContent(MediaType.APPLICATION_JSON, new Gson().toJson(body)))
++                    .headers(headers -> headers.put(HttpHeader.AUTHORIZATION, authorization)
++                    .put(HttpHeader.USER_AGENT, USER_AGENT_VALUE)
++                    .put(HTTPHEADER_X_API_KEY, HTTPHEADER_X_API_KEY_VALUE))
++                    .timeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
+                     .send();
+ 
+             logger.trace("Request : {}", response.getRequest().getURI().toString());
+             logger.trace("Body    : {}", new Gson().toJson(body));
+-            logger.trace("Resonse : {}", ((HttpContentResponse) response).getContentAsString());
++            logger.trace("Resonse : {}", response.getContentAsString());
+             logger.debug("Headers : {}", response.getHeaders().toString());
+ 
+             if (response.getStatus() == HttpStatus.UNAUTHORIZED_401 && !refreshed) {
+@@ -171,8 +174,8 @@ public class OnectaConnectionClient {
+ 
+     public void refreshUnitsData() throws DaikinCommunicationException {
+ 
+-        Response response = doBearerRequestGet(false);
+-        String responseString = ((HttpContentResponse) response).getContentAsString();
++        ContentResponse response = doBearerRequestGet(false);
++        String responseString = response.getContentAsString();
+ 
+         logger.trace("Response body: {}", responseString);
+         if (response.getStatus() == HttpStatus.OK_200) {
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/OnectaAuthConfigService.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/OnectaAuthConfigService.java
+index a2fb8e41ca..72de1bca8e 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/OnectaAuthConfigService.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/OnectaAuthConfigService.java
+@@ -15,7 +15,7 @@ package org.openhab.binding.onecta.internal.oauth2.config;
+ import java.util.Hashtable;
+ import java.util.Map;
+ 
+-import javax.servlet.ServletException;
++import jakarta.servlet.ServletException;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.eclipse.jdt.annotation.Nullable;
+@@ -37,9 +37,9 @@ import org.osgi.service.component.annotations.Activate;
+ import org.osgi.service.component.annotations.Component;
+ import org.osgi.service.component.annotations.Deactivate;
+ import org.osgi.service.component.annotations.Reference;
+-import org.osgi.service.http.HttpContext;
+-import org.osgi.service.http.HttpService;
+-import org.osgi.service.http.NamespaceException;
++import org.ops4j.pax.web.service.http.HttpContext;
++import org.ops4j.pax.web.service.http.HttpService;
++import org.ops4j.pax.web.service.http.NamespaceException;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
+ 
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractRedirectionServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractRedirectionServlet.java
+index e20df13196..b5cc317e5c 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractRedirectionServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractRedirectionServlet.java
+@@ -14,10 +14,10 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ 
+ import java.io.IOException;
+ 
+-import javax.servlet.ServletException;
+-import javax.servlet.http.HttpServlet;
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServlet;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.eclipse.jdt.annotation.Nullable;
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractShowPageServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractShowPageServlet.java
+index 13922234c1..ef5e11cfb4 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractShowPageServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AbstractShowPageServlet.java
+@@ -15,10 +15,10 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ import java.io.IOException;
+ import java.io.PrintWriter;
+ 
+-import javax.servlet.ServletException;
+-import javax.servlet.http.HttpServlet;
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServlet;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.eclipse.jdt.annotation.Nullable;
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AccountOverviewServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AccountOverviewServlet.java
+index 6fe730253d..a75a8d5fe7 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AccountOverviewServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/AccountOverviewServlet.java
+@@ -17,8 +17,8 @@ import java.util.Iterator;
+ import java.util.List;
+ import java.util.stream.Collectors;
+ 
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants;
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/FailureServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/FailureServlet.java
+index d135ddfe6c..2e76142d60 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/FailureServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/FailureServlet.java
+@@ -14,8 +14,8 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ 
+ import java.io.IOException;
+ 
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ 
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ForwardToLoginServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ForwardToLoginServlet.java
+index fc976bf8c3..3822fe8e47 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ForwardToLoginServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ForwardToLoginServlet.java
+@@ -15,7 +15,7 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ import java.time.LocalDateTime;
+ import java.time.temporal.ChronoUnit;
+ 
+-import javax.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletRequest;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.eclipse.jdt.annotation.Nullable;
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/PairAccountServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/PairAccountServlet.java
+index 78d62bd371..975f44afa4 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/PairAccountServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/PairAccountServlet.java
+@@ -15,8 +15,8 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ import java.io.IOException;
+ import java.util.Objects;
+ 
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ 
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ResultServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ResultServlet.java
+index 040800efa7..242b0b33b1 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ResultServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ResultServlet.java
+@@ -12,7 +12,7 @@
+  */
+ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ 
+-import javax.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletRequest;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ServletUtil.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ServletUtil.java
+index 3f9a519f6c..4a5448df2a 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ServletUtil.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/ServletUtil.java
+@@ -12,7 +12,7 @@
+  */
+ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
+ 
+-import javax.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletRequest;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ 
+diff --git a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/SuccessServlet.java b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/SuccessServlet.java
+index 2fbbbc2d96..7c0159538d 100644
+--- a/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/SuccessServlet.java
++++ b/bundles/org.openhab.binding.onecta/src/main/java/org/openhab/binding/onecta/internal/oauth2/config/servlet/SuccessServlet.java
+@@ -18,8 +18,8 @@ import java.util.Optional;
+ import java.util.Set;
+ import java.util.stream.Collectors;
+ 
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
+ 
+ import org.eclipse.jdt.annotation.NonNullByDefault;
+ import org.slf4j.Logger;
