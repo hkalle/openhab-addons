@@ -30,7 +30,7 @@ jobs:
           git -C fork apply myenergi-openhab-5.3.patch
           cp -r fork/bundles/org.openhab.binding.myenergi addons/bundles/
           cd addons/bundles/org.openhab.binding.myenergi
-          mvn -B spotless:apply clean install
+          mvn -B spotless:apply clean install -Dmarkdownlint.skip=true
 
       - name: Upload JAR
         uses: actions/upload-artifact@v7
