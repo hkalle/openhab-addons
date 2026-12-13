@@ -1,8 +1,7 @@
 name: Build myenergi binding
 
 on:
-  push:
-    branches: [myenergi_binding_5.x]
+  workflow_dispatch:
 
 jobs:
   build:
