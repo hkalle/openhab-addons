@@ -27,7 +27,6 @@ jobs:
 
       - name: Apply port and build JAR
         run: |
-          git -C fork apply myenergi-openhab-5.3.patch
           cp -r fork/bundles/org.openhab.binding.myenergi addons/bundles/
           cd addons/bundles/org.openhab.binding.myenergi
           mvn -B spotless:apply clean install -Dmarkdownlint.skip=true -Dmaven.test.skip=true -DskipChecks
