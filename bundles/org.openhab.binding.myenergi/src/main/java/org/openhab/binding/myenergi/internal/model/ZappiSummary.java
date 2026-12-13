@@ -40,9 +40,8 @@ public class ZappiSummary extends BaseSummary {
     @SerializedName("pha")
     @Nullable
     public Integer numberOfPhases;
-    @SerializedName("lck") // Bit 0: Locked Now, Bit 1: Lock when plugged in, Bit 2: Lock when unplugged.,
-                           // Bit 3: Charge
-                           // when locked., Bit 4: Charge Session Allowed (Even if locked)
+    @SerializedName("lck") // Bit 1: locked now, bit 2: lock when plugged in, bit 3: lock when unplugged,
+                           // bit 4: charge when locked, bit 5: charge session allowed
     @Nullable
     public Integer lockingMode;
     @SerializedName("zmo")
@@ -64,6 +63,9 @@ public class ZappiSummary extends BaseSummary {
     @SerializedName("pri")
     @Nullable
     public Integer diverterPriority;
+    @SerializedName("phaseSetting")
+    @Nullable
+    public String phaseSetting; // SINGLE_PHASE, THREE_PHASE or AUTO
     @SerializedName("mgl")
     @Nullable
     public Integer minimumGreenLevel;

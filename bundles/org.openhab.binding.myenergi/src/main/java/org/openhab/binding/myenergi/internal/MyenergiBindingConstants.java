@@ -41,10 +41,11 @@ public class MyenergiBindingConstants {
     public static final ThingTypeUID THING_TYPE_ZAPPI = new ThingTypeUID(BINDING_ID, "zappi");
     public static final ThingTypeUID THING_TYPE_EDDI = new ThingTypeUID(BINDING_ID, "eddi");
     public static final ThingTypeUID THING_TYPE_HARVI = new ThingTypeUID(BINDING_ID, "harvi");
+    public static final ThingTypeUID THING_TYPE_LIBBI = new ThingTypeUID(BINDING_ID, "libbi");
 
     public static final Set<ThingTypeUID> BRIDGE_THING_TYPES_UIDS = Collections.singleton(THING_TYPE_BRIDGE);
     public static final Set<ThingTypeUID> SUPPORTED_THING_TYPES_UIDS = new HashSet<>(
-            Arrays.asList(THING_TYPE_ZAPPI, THING_TYPE_EDDI, THING_TYPE_HARVI));
+            Arrays.asList(THING_TYPE_ZAPPI, THING_TYPE_EDDI, THING_TYPE_HARVI, THING_TYPE_LIBBI));
 
     // Zappi Channel Names
     public static final String ZAPPI_CHANNEL_LAST_UPDATED_TIME = "last-updated-time";
@@ -65,9 +66,10 @@ public class MyenergiBindingConstants {
     public static final String ZAPPI_CHANNEL_DIVERTED_POWER = "diverted-power";
     public static final String ZAPPI_CHANNEL_CONSUMED_POWER = "consumed-power";
     public static final String ZAPPI_CHANNEL_CHARGE_ADDED = "charge-added";
-    public static final String ZAPPI_CHANNEL_SMART_BOOST_DURATION = "smart-boost-duration";
+    public static final String ZAPPI_CHANNEL_PHASE_SETTING = "phase-setting";
+    public static final String ZAPPI_CHANNEL_SMART_BOOST_TIME = "smart-boost-time";
     public static final String ZAPPI_CHANNEL_SMART_BOOST_CHARGE = "smart-boost-charge";
-    public static final String ZAPPI_CHANNEL_TIMED_BOOST_DURATION = "timed-boost-duration";
+    public static final String ZAPPI_CHANNEL_TIMED_BOOST_TIME = "timed-boost-time";
     public static final String ZAPPI_CHANNEL_TIMED_BOOST_CHARGE = "timed-boost-charge";
     public static final String ZAPPI_CHANNEL_CLAMP_NAME_1 = "clamp-name1";
     public static final String ZAPPI_CHANNEL_CLAMP_NAME_2 = "clamp-name2";
@@ -119,4 +121,31 @@ public class MyenergiBindingConstants {
     public static final String EDDI_CHANNEL_CLAMP_POWER_2 = "clamp-power2";
     public static final String EDDI_CHANNEL_CLAMP_NAME_3 = "clamp-name3";
     public static final String EDDI_CHANNEL_CLAMP_POWER_3 = "clamp-power3";
+    public static final String EDDI_CHANNEL_OPERATING_MODE = "operating-mode";
+
+    // Libbi Channel Names
+    public static final String LIBBI_CHANNEL_LAST_UPDATED_TIME = "last-updated-time";
+    public static final String LIBBI_CHANNEL_SUPPLY_FREQUENCY = "supply-frequency";
+    public static final String LIBBI_CHANNEL_SUPPLY_VOLTAGE = "supply-voltage";
+    public static final String LIBBI_CHANNEL_OPERATING_MODE = "operating-mode";
+    public static final String LIBBI_CHANNEL_STATUS = "libbi-status";
+    public static final String LIBBI_CHANNEL_STATE_OF_CHARGE = "state-of-charge";
+    public static final String LIBBI_CHANNEL_BATTERY_SIZE = "battery-size";
+    public static final String LIBBI_CHANNEL_INVERTER_SIZE = "inverter-size";
+    public static final String LIBBI_CHANNEL_DIVERTER_PRIORITY = "diverter-priority";
+    public static final String LIBBI_CHANNEL_GRID_POWER = "grid-power";
+    public static final String LIBBI_CHANNEL_GENERATED_POWER = "generated-power";
+    public static final String LIBBI_CHANNEL_DIVERTED_POWER = "diverted-power";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_1 = "clamp-name1";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_1 = "clamp-power1";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_2 = "clamp-name2";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_2 = "clamp-power2";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_3 = "clamp-name3";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_3 = "clamp-power3";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_4 = "clamp-name4";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_4 = "clamp-power4";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_5 = "clamp-name5";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_5 = "clamp-power5";
+    public static final String LIBBI_CHANNEL_CLAMP_NAME_6 = "clamp-name6";
+    public static final String LIBBI_CHANNEL_CLAMP_POWER_6 = "clamp-power6";
 }

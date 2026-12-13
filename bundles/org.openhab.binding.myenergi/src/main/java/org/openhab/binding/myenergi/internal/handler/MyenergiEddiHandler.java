@@ -31,6 +31,7 @@ import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDD
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_HEATER_NAME_2;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_HEATER_PRIORITY;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_LAST_UPDATED_TIME;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_OPERATING_MODE;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_PHASE;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_SUPPLY_FREQUENCY;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.EDDI_CHANNEL_SUPPLY_VOLTAGE;
@@ -46,9 +47,12 @@ import java.util.Collection;
 import java.util.Collections;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myenergi.internal.exception.ApiException;
 import org.openhab.binding.myenergi.internal.exception.RecordNotFoundException;
+import org.openhab.binding.myenergi.internal.model.EddiMode;
 import org.openhab.binding.myenergi.internal.model.EddiSummary;
+import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.binding.ThingHandlerService;
@@ -82,7 +86,64 @@ public class MyenergiEddiHandler extends MyenergiBaseDeviceHandler {
         logger.debug("Eddi handleCommand({},{})", channelUID, command.toFullString());
         if (command instanceof RefreshType) {
             updateThingCache.getValue();
+        } else if (EDDI_CHANNEL_OPERATING_MODE.equals(channelUID.getId())) {
+            setOperatingMode(command.toString());
+        } else if (command instanceof DecimalType number) {
+            if (EDDI_CHANNEL_DIVERTER_PRIORITY.equals(channelUID.getId())) {
+                setPriority(number.intValue());
+            } else if (EDDI_CHANNEL_HEATER_PRIORITY.equals(channelUID.getId())) {
+                setHeaterPriority(number.intValue());
+            }
         }
+    }
+
+    void setOperatingMode(String value) {
+        EddiMode mode = switch (value.trim().toUpperCase()) {
+            case "STOP", "STOPPED" -> EddiMode.STOP;
+            case "NORMAL" -> EddiMode.NORMAL;
+            default -> null;
+        };
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (mode == null || bh == null) {
+            logger.warn("Couldn't set operating mode '{}'", value);
+            return;
+        }
+        try {
+            bh.setEddiOperatingMode(serialNumber, mode);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set operating mode - {}", e.getMessage());
+        }
+    }
+
+    void setPriority(int priority) {
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (priority < 1 || bh == null) {
+            logger.warn("Couldn't set priority {}", priority);
+            return;
+        }
+        try {
+            bh.setEddiPriority(serialNumber, priority);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set priority - {}", e.getMessage());
+        }
+    }
+
+    void setHeaterPriority(int heater) {
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if ((heater != 1 && heater != 2) || bh == null) {
+            logger.warn("Couldn't set heater priority {}, expected 1 or 2", heater);
+            return;
+        }
+        try {
+            bh.setEddiHeaterPriority(serialNumber, heater);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set heater priority - {}", e.getMessage());
+        }
+    }
+
+    @Override
+    protected @Nullable String getHistoryPrefix() {
+        return "E";
     }
 
     @Override
@@ -98,7 +159,7 @@ public class MyenergiEddiHandler extends MyenergiBaseDeviceHandler {
             logger.debug("Updating all thing channels for device : {}", summary.serialNumber);
 
             updateDateTimeState(EDDI_CHANNEL_LAST_UPDATED_TIME, summary.getLastUpdateTime());
-            updateSwitchState(EDDI_CHANNEL_BOOST_MODE, summary.boostMode);
+            updateSwitchState(EDDI_CHANNEL_BOOST_MODE, "1".equals(summary.boostMode));
             updateEnergyState(EDDI_CHANNEL_ENERGY_TRANSFERRED, summary.energyTransferred, KILOWATT_HOUR);
             updatePowerState(EDDI_CHANNEL_DIVERTED_POWER, summary.divertedPower, WATT);
             updatePowerState(EDDI_CHANNEL_GENERATED_POWER, summary.generatedPower, WATT);
@@ -118,6 +179,11 @@ public class MyenergiEddiHandler extends MyenergiBaseDeviceHandler {
             updateIntegerState(EDDI_CHANNEL_HEATER_PRIORITY, summary.heaterPriority);
             updateShortDurationState(EDDI_CHANNEL_BOOST_REMAINING, summary.boostRemaining);
             updateStringState(EDDI_CHANNEL_DIVERTER_STATUS, summary.status);
+            Integer status = summary.status;
+            if (status != null) {
+                // status 6 means stopped
+                updateStringState(EDDI_CHANNEL_OPERATING_MODE, status == 6 ? "STOP" : "NORMAL");
+            }
             updateTemperatureState(EDDI_CHANNEL_TEMPERATURE_1, summary.temperature1, CELSIUS);
             updateTemperatureState(EDDI_CHANNEL_TEMPERATURE_2, summary.temperature2, CELSIUS);
             final Float supplyVoltageInTenthVolt = summary.supplyVoltageInTenthVolt;

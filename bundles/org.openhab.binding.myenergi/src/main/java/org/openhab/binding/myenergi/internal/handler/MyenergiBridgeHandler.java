@@ -12,6 +12,10 @@
  */
 package org.openhab.binding.myenergi.internal.handler;
 
+import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.concurrent.ScheduledFuture;
@@ -26,13 +30,20 @@ import org.openhab.binding.myenergi.internal.exception.ApiException;
 import org.openhab.binding.myenergi.internal.exception.AuthenticationException;
 import org.openhab.binding.myenergi.internal.exception.RecordNotFoundException;
 import org.openhab.binding.myenergi.internal.model.CommandStatus;
+import org.openhab.binding.myenergi.internal.model.EddiMode;
 import org.openhab.binding.myenergi.internal.model.EddiSummary;
+import org.openhab.binding.myenergi.internal.model.EnergyTotals;
 import org.openhab.binding.myenergi.internal.model.HarviSummary;
+import org.openhab.binding.myenergi.internal.model.LibbiMode;
+import org.openhab.binding.myenergi.internal.model.LibbiSummary;
 import org.openhab.binding.myenergi.internal.model.MyenergiData;
+import org.openhab.binding.myenergi.internal.model.ZappiBoostMode;
 import org.openhab.binding.myenergi.internal.model.ZappiChargingMode;
+import org.openhab.binding.myenergi.internal.model.ZappiPhaseSetting;
 import org.openhab.binding.myenergi.internal.model.ZappiSummary;
 import org.openhab.core.config.core.status.ConfigStatusCallback;
 import org.openhab.core.config.core.status.ConfigStatusSource;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
@@ -57,11 +68,14 @@ public class MyenergiBridgeHandler extends BaseBridgeHandler implements ConfigSt
     private final Logger logger = LoggerFactory.getLogger(MyenergiBridgeHandler.class);
 
     private final MyenergiApiClient apiClient;
+    private final TimeZoneProvider timeZoneProvider;
 
     private @Nullable ScheduledFuture<?> devicePollingJob = null;
 
-    public MyenergiBridgeHandler(Bridge thing, HttpClientFactory httpClientFactory) {
+    public MyenergiBridgeHandler(Bridge thing, HttpClientFactory httpClientFactory,
+            TimeZoneProvider timeZoneProvider) {
         super(thing);
+        this.timeZoneProvider = timeZoneProvider;
 
         // create a new httpClient, so that we can add our own digest authentication
         apiClient = new MyenergiApiClient(httpClientFactory.createHttpClient("MyenergiBridge"));
@@ -181,12 +195,71 @@ public class MyenergiBridgeHandler extends BaseBridgeHandler implements ConfigSt
         return apiClient.setZappiChargingMode(zappiSerialNumber, mode);
     }
 
+    public CommandStatus setZappiBoost(long zappiSerialNumber, ZappiBoostMode mode, int energyKiloWattHours,
+            @Nullable String departureTime) throws ApiException {
+        return apiClient.setZappiBoostMode(zappiSerialNumber, mode, energyKiloWattHours, departureTime);
+    }
+
+    public void setZappiMinimumGreenLevel(long zappiSerialNumber, int level) throws ApiException {
+        apiClient.setZappiMinimumGreenLevel(zappiSerialNumber, level);
+    }
+
+    public void setZappiPriority(long zappiSerialNumber, int priority) throws ApiException {
+        apiClient.setZappiPriority(zappiSerialNumber, priority);
+    }
+
+    public void setZappiPhaseSetting(long zappiSerialNumber, ZappiPhaseSetting phaseSetting) throws ApiException {
+        apiClient.setZappiPhaseSetting(zappiSerialNumber, phaseSetting);
+    }
+
+    public void unlockZappi(long zappiSerialNumber) throws ApiException {
+        apiClient.unlockZappi(zappiSerialNumber);
+    }
+
     public CommandStatus setEddiBoost(long eddiSerialNumber, int heater, int duration) throws ApiException {
         return apiClient.setEddiBoost(eddiSerialNumber, heater, duration);
     }
 
     public CommandStatus cancelEddiBoost(long eddiSerialNumber, int heater) throws ApiException {
         return apiClient.cancelEddiBoost(eddiSerialNumber, heater);
+    }
+
+    public LibbiSummary updateLibbiSummary(long serialNumber) throws ApiException, RecordNotFoundException {
+        return apiClient.updateLibbiSummary(serialNumber);
+    }
+
+    public Iterable<LibbiSummary> listLibbis() {
+        return apiClient.getData().getLibbis();
+    }
+
+    public void setLibbiMode(long serialNumber, LibbiMode mode) throws ApiException {
+        apiClient.setLibbiMode(serialNumber, mode);
+    }
+
+    public void setLibbiPriority(long serialNumber, int priority) throws ApiException {
+        apiClient.setLibbiPriority(serialNumber, priority);
+    }
+
+    public void setEddiOperatingMode(long serialNumber, EddiMode mode) throws ApiException {
+        apiClient.setEddiOperatingMode(serialNumber, mode);
+    }
+
+    public void setEddiPriority(long serialNumber, int priority) throws ApiException {
+        apiClient.setEddiPriority(serialNumber, priority);
+    }
+
+    public void setEddiHeaterPriority(long serialNumber, int heater) throws ApiException {
+        apiClient.setEddiHeaterPriority(serialNumber, heater);
+    }
+
+    /**
+     * @return the energy history of a device since local midnight
+     */
+    public EnergyTotals getEnergyTotalsToday(String devicePrefix, long serialNumber) throws ApiException {
+        ZonedDateTime midnight = ZonedDateTime.now(timeZoneProvider.getTimeZone()).truncatedTo(ChronoUnit.DAYS);
+        long hours = Duration.between(midnight, midnight.plusDays(1)).toHours();
+        return apiClient.getEnergyTotals(devicePrefix, serialNumber, midnight.withZoneSameInstant(ZoneOffset.UTC),
+                hours);
     }
 
     private void refreshDevices() throws ApiException {

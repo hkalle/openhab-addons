@@ -39,15 +39,17 @@ import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAP
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_LAST_COMMAND_STATUS;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_LAST_UPDATED_TIME;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_MINIMUM_GREEN_LEVEL;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_PHASE_SETTING;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_PLUG_STATUS;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_SMART_BOOST_CHARGE;
-import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_SMART_BOOST_DURATION;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_SMART_BOOST_TIME;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_SUPPLY_FREQUENCY;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_SUPPLY_VOLTAGE;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_TIMED_BOOST_CHARGE;
-import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_TIMED_BOOST_DURATION;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.ZAPPI_CHANNEL_TIMED_BOOST_TIME;
 import static org.openhab.core.library.unit.Units.HERTZ;
 import static org.openhab.core.library.unit.Units.KILOWATT_HOUR;
+import static org.openhab.core.library.unit.Units.PERCENT;
 import static org.openhab.core.library.unit.Units.VOLT;
 import static org.openhab.core.library.unit.Units.WATT;
 
@@ -55,12 +57,15 @@ import java.util.Collection;
 import java.util.Collections;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myenergi.internal.exception.ApiException;
 import org.openhab.binding.myenergi.internal.exception.InvalidDataException;
 import org.openhab.binding.myenergi.internal.exception.RecordNotFoundException;
 import org.openhab.binding.myenergi.internal.model.ZappiChargingMode;
+import org.openhab.binding.myenergi.internal.model.ZappiPhaseSetting;
 import org.openhab.binding.myenergi.internal.model.ZappiSummary;
 import org.openhab.core.library.types.DecimalType;
+import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -79,10 +84,10 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
 
-    private static final int LOCKING_MODE_BIT_CHARGER_IS_LOCKED = 0;
-    private static final int LOCKING_MODE_BIT_CHARGER_LOCKED_WHEN_PLUGGED = 1;
-    private static final int LOCKING_MODE_BIT_CHARGER_LOCKED_WHEN_UNPLUGGED = 2;
-    private static final int LOCKING_MODE_BIT_CHARGE_WHEN_LOCKED = 3;
+    private static final int LOCKING_MODE_BIT_CHARGER_IS_LOCKED = 1;
+    private static final int LOCKING_MODE_BIT_CHARGER_LOCKED_WHEN_PLUGGED = 2;
+    private static final int LOCKING_MODE_BIT_CHARGER_LOCKED_WHEN_UNPLUGGED = 3;
+    private static final int LOCKING_MODE_BIT_CHARGE_WHEN_LOCKED = 4;
 
     private final Logger logger = LoggerFactory.getLogger(MyenergiZappiHandler.class);
 
@@ -107,9 +112,6 @@ public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
                         ZappiChargingMode newMode;
                         if (command instanceof DecimalType) {
                             switch (((DecimalType) command).intValue()) {
-                                case 0:
-                                    newMode = ZappiChargingMode.BOOST;
-                                    break;
                                 case 1:
                                     newMode = ZappiChargingMode.FAST;
                                     break;
@@ -127,11 +129,6 @@ public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
                             }
                         } else if (command instanceof StringType) {
                             switch (((StringType) command).toString()) {
-                                case "Boost":
-                                case "BOOST":
-                                case "0":
-                                    newMode = ZappiChargingMode.BOOST;
-                                    break;
                                 case "Fast":
                                 case "FAST":
                                 case "1":
@@ -171,9 +168,105 @@ public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
                         logger.warn("Exception from API - {}", getThing().getUID(), e);
                     }
                     break;
-                // add more command handling here (priority, mgl, boost times, ...)
+                case ZAPPI_CHANNEL_MINIMUM_GREEN_LEVEL:
+                    Integer level = toInteger(command);
+                    if (level != null) {
+                        setMinimumGreenLevel(level);
+                    }
+                    break;
+                case ZAPPI_CHANNEL_DIVERTER_PRIORITY:
+                    Integer priority = toInteger(command);
+                    if (priority != null) {
+                        setPriority(priority);
+                    }
+                    break;
+                case ZAPPI_CHANNEL_PHASE_SETTING:
+                    setPhaseSetting(command.toString());
+                    break;
             }
         }
+    }
+
+    @Override
+    protected @Nullable String getHistoryPrefix() {
+        return "Z";
+    }
+
+    void setMinimumGreenLevel(int level) {
+        if (level < 0 || level > 100) {
+            logger.warn("Invalid minimum green level {}, expected 0 to 100", level);
+            return;
+        }
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (bh == null) {
+            logger.warn("No bridge handler available");
+            return;
+        }
+        try {
+            bh.setZappiMinimumGreenLevel(serialNumber, level);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set minimum green level - {}", e.getMessage());
+        }
+    }
+
+    void setPriority(int priority) {
+        if (priority < 1) {
+            logger.warn("Invalid priority {}", priority);
+            return;
+        }
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (bh == null) {
+            logger.warn("No bridge handler available");
+            return;
+        }
+        try {
+            bh.setZappiPriority(serialNumber, priority);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set priority - {}", e.getMessage());
+        }
+    }
+
+    void setPhaseSetting(String value) {
+        ZappiPhaseSetting phaseSetting = ZappiPhaseSetting.parse(value);
+        if (phaseSetting == null) {
+            logger.warn("Invalid phase setting '{}', expected 1, 3 or auto", value);
+            return;
+        }
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (bh == null) {
+            logger.warn("No bridge handler available");
+            return;
+        }
+        try {
+            bh.setZappiPhaseSetting(serialNumber, phaseSetting);
+        } catch (ApiException e) {
+            logger.warn("Couldn't set phase setting - {}", e.getMessage());
+        }
+    }
+
+    void unlock() {
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (bh == null) {
+            logger.warn("No bridge handler available");
+            return;
+        }
+        try {
+            bh.unlockZappi(serialNumber);
+        } catch (ApiException e) {
+            logger.warn("Couldn't unlock the zappi - {}", e.getMessage());
+        }
+    }
+
+    private @Nullable Integer toInteger(Command command) {
+        if (command instanceof DecimalType number) {
+            return number.intValue();
+        }
+        if (command instanceof QuantityType<?> quantity) {
+            QuantityType<?> percent = quantity.toUnit(PERCENT);
+            return percent == null ? null : percent.intValue();
+        }
+        logger.warn("Unsupported command type: {}", command.getClass().getSimpleName());
+        return null;
     }
 
     @Override
@@ -223,6 +316,7 @@ public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
             }
             updateIntegerState(ZAPPI_CHANNEL_DIVERTER_PRIORITY, device.diverterPriority);
             updatePercentageState(ZAPPI_CHANNEL_MINIMUM_GREEN_LEVEL, device.minimumGreenLevel);
+            updateStringState(ZAPPI_CHANNEL_PHASE_SETTING, device.phaseSetting);
 
             updatePowerState(ZAPPI_CHANNEL_GRID_POWER, device.gridPower, WATT);
             updatePowerState(ZAPPI_CHANNEL_GENERATED_POWER, device.generatedPower, WATT);
@@ -234,9 +328,9 @@ public class MyenergiZappiHandler extends MyenergiBaseDeviceHandler {
 
             updateEnergyState(ZAPPI_CHANNEL_CHARGE_ADDED, device.chargeAdded, KILOWATT_HOUR);
 
-            updateDurationState(ZAPPI_CHANNEL_SMART_BOOST_DURATION, device.smartBoostHour, device.smartBoostMinute);
+            updateTimeOfDayState(ZAPPI_CHANNEL_SMART_BOOST_TIME, device.smartBoostHour, device.smartBoostMinute);
             updateEnergyState(ZAPPI_CHANNEL_SMART_BOOST_CHARGE, device.smartBoostCharge, KILOWATT_HOUR);
-            updateDurationState(ZAPPI_CHANNEL_TIMED_BOOST_DURATION, device.timedBoostHour, device.timedBoostMinute);
+            updateTimeOfDayState(ZAPPI_CHANNEL_TIMED_BOOST_TIME, device.timedBoostHour, device.timedBoostMinute);
             updateEnergyState(ZAPPI_CHANNEL_TIMED_BOOST_CHARGE, device.timedBoostCharge, KILOWATT_HOUR);
 
             updateStringState(ZAPPI_CHANNEL_CLAMP_NAME_1, device.clampName1);

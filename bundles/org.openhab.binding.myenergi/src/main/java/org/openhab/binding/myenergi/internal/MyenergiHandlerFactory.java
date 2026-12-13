@@ -16,6 +16,7 @@ import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.BRI
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_BRIDGE;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_EDDI;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_HARVI;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_LIBBI;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_ZAPPI;
 
 import java.util.Collection;
@@ -28,7 +29,9 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myenergi.internal.handler.MyenergiBridgeHandler;
 import org.openhab.binding.myenergi.internal.handler.MyenergiEddiHandler;
 import org.openhab.binding.myenergi.internal.handler.MyenergiHarviHandler;
+import org.openhab.binding.myenergi.internal.handler.MyenergiLibbiHandler;
 import org.openhab.binding.myenergi.internal.handler.MyenergiZappiHandler;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Thing;
@@ -60,9 +63,13 @@ public class MyenergiHandlerFactory extends BaseThingHandlerFactory {
             .of(BRIDGE_THING_TYPES_UIDS, MyenergiBindingConstants.SUPPORTED_THING_TYPES_UIDS)
             .flatMap(Collection::stream).collect(Collectors.toSet());
 
+    private final TimeZoneProvider timeZoneProvider;
+
     @Activate
-    public MyenergiHandlerFactory(final @Reference HttpClientFactory httpClientFactory) {
+    public MyenergiHandlerFactory(final @Reference HttpClientFactory httpClientFactory,
+            final @Reference TimeZoneProvider timeZoneProvider) {
         this.httpClientFactory = httpClientFactory;
+        this.timeZoneProvider = timeZoneProvider;
     }
 
     @Override
@@ -76,13 +83,15 @@ public class MyenergiHandlerFactory extends BaseThingHandlerFactory {
         ThingTypeUID thingTypeUID = thing.getThingTypeUID();
 
         if (THING_TYPE_BRIDGE.equals(thingTypeUID)) {
-            return new MyenergiBridgeHandler((Bridge) thing, httpClientFactory);
+            return new MyenergiBridgeHandler((Bridge) thing, httpClientFactory, timeZoneProvider);
         } else if (THING_TYPE_ZAPPI.equals(thingTypeUID)) {
             return new MyenergiZappiHandler(thing);
         } else if (THING_TYPE_HARVI.equals(thingTypeUID)) {
             return new MyenergiHarviHandler(thing);
         } else if (THING_TYPE_EDDI.equals(thingTypeUID)) {
             return new MyenergiEddiHandler(thing);
+        } else if (THING_TYPE_LIBBI.equals(thingTypeUID)) {
+            return new MyenergiLibbiHandler(thing);
         }
         return null;
     }

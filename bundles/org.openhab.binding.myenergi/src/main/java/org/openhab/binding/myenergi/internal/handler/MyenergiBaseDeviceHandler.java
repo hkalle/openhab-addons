@@ -14,7 +14,10 @@ package org.openhab.binding.myenergi.internal.handler;
 
 import static org.openhab.core.thing.ThingStatus.ONLINE;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +35,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myenergi.internal.MyenergiDeviceConfiguration;
 import org.openhab.binding.myenergi.internal.exception.ApiException;
+import org.openhab.binding.myenergi.internal.model.EnergyTotals;
 import org.openhab.core.cache.ExpiringCache;
 import org.openhab.core.config.core.status.ConfigStatusCallback;
 import org.openhab.core.config.core.status.ConfigStatusSource;
@@ -40,6 +44,7 @@ import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.types.UnDefType;
 import org.openhab.core.library.unit.Units;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
@@ -64,6 +69,20 @@ import org.slf4j.LoggerFactory;
 public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler implements ConfigStatusCallback {
 
     private static final int UPDATE_THING_CACHE_TIMEOUT = 3000; // 3 secs
+    private static final Duration HISTORY_REFRESH_INTERVAL = Duration.ofMinutes(5);
+
+    // channel id to the history values which are summed up for it
+    private static final Map<String, List<String>> HISTORY_CHANNELS = Map.of(
+            "energy-green-today", List.of("h1d", "h2d", "h3d"),
+            "energy-boost-today", List.of("h1b", "h2b", "h3b"),
+            "energy-total-today", List.of("h1d", "h2d", "h3d", "h1b", "h2b", "h3b"),
+            "grid-import-today", List.of("imp"),
+            "grid-export-today", List.of("exp"),
+            "generated-today", List.of("gep"),
+            "battery-charge-today", List.of("bcp1"),
+            "battery-discharge-today", List.of("bdp1"));
+
+    private Instant nextHistoryUpdate = Instant.MIN;
 
     private final Logger logger = LoggerFactory.getLogger(MyenergiBaseDeviceHandler.class);
     private @Nullable ScheduledFuture<?> measurementPollingJob = null;
@@ -96,6 +115,7 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
                 try {
                     refreshMeasurements();
                     updateThing();
+                    updateHistory();
                     if ((getThing().getStatus() == ThingStatus.OFFLINE) && (getThing().getStatusInfo()
                             .getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR)) {
                         // if previous status was COMMUNICATION_ERROR, we now reestablished the comms
@@ -111,6 +131,40 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
         }
 
         updateStatus(ONLINE);
+    }
+
+    /**
+     * @return the prefix of the device in history requests, or null if the device has no history
+     */
+    protected @Nullable String getHistoryPrefix() {
+        return null;
+    }
+
+    @Override
+    public void channelLinked(ChannelUID channelUID) {
+        if (HISTORY_CHANNELS.containsKey(channelUID.getId())) {
+            nextHistoryUpdate = Instant.MIN;
+        }
+        super.channelLinked(channelUID);
+    }
+
+    // the history is only requested if at least one of its channels is used
+    private void updateHistory() {
+        String prefix = getHistoryPrefix();
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (prefix == null || bh == null || Instant.now().isBefore(nextHistoryUpdate)
+                || getThing().getChannels().stream().noneMatch(
+                        c -> HISTORY_CHANNELS.containsKey(c.getUID().getId()) && isLinked(c.getUID()))) {
+            return;
+        }
+        nextHistoryUpdate = Instant.now().plus(HISTORY_REFRESH_INTERVAL);
+        try {
+            EnergyTotals totals = bh.getEnergyTotalsToday(prefix, serialNumber);
+            HISTORY_CHANNELS.forEach((channelId, keys) -> updateEnergyState(channelId, totals.getKiloWattHours(keys),
+                    Units.KILOWATT_HOUR));
+        } catch (ApiException e) {
+            logger.warn("Couldn't read the energy history of {} - {}", getThing().getUID(), e.getMessage());
+        }
     }
 
     @Override
@@ -222,6 +276,17 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
             updateState(channelId, new QuantityType<Time>(hours * 60 + minutes, Units.MINUTE));
         } else {
             updateState(channelId, new QuantityType<Time>(0, Units.MINUTE));
+        }
+    }
+
+    /**
+     * Updates a channel with a time of day (e.g. "17:00"), or UNDEF if the device did not report one.
+     */
+    protected void updateTimeOfDayState(final String channelId, @Nullable Integer hours, @Nullable Integer minutes) {
+        if (hours != null && minutes != null) {
+            updateState(channelId, new StringType(String.format("%02d:%02d", hours, minutes)));
+        } else {
+            updateState(channelId, UnDefType.UNDEF);
         }
     }
 

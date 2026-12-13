@@ -12,6 +12,9 @@
  */
 package org.openhab.binding.myenergi.internal;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -19,16 +22,17 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.eclipse.jetty.client.Authentication;
+import org.eclipse.jetty.client.ContentResponse;
+import org.eclipse.jetty.client.DigestAuthentication;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.Authentication;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
-import org.eclipse.jetty.client.util.DigestAuthentication;
+import org.eclipse.jetty.client.Request;
 import org.eclipse.jetty.http.HttpField;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpMethod;
@@ -38,8 +42,12 @@ import org.openhab.binding.myenergi.internal.exception.RecordNotFoundException;
 import org.openhab.binding.myenergi.internal.model.CommandStatus;
 import org.openhab.binding.myenergi.internal.model.DeviceSummary;
 import org.openhab.binding.myenergi.internal.model.DeviceSummaryList;
+import org.openhab.binding.myenergi.internal.model.EddiMode;
 import org.openhab.binding.myenergi.internal.model.EddiSummary;
+import org.openhab.binding.myenergi.internal.model.EnergyTotals;
 import org.openhab.binding.myenergi.internal.model.HarviSummary;
+import org.openhab.binding.myenergi.internal.model.LibbiMode;
+import org.openhab.binding.myenergi.internal.model.LibbiSummary;
 import org.openhab.binding.myenergi.internal.model.MyenergiData;
 import org.openhab.binding.myenergi.internal.model.ZappiBoostMode;
 import org.openhab.binding.myenergi.internal.model.ZappiBoostTimeSlot;
@@ -47,6 +55,7 @@ import org.openhab.binding.myenergi.internal.model.ZappiBoostTimes;
 import org.openhab.binding.myenergi.internal.model.ZappiChargingMode;
 import org.openhab.binding.myenergi.internal.model.ZappiHourlyHistory;
 import org.openhab.binding.myenergi.internal.model.ZappiMinuteHistory;
+import org.openhab.binding.myenergi.internal.model.ZappiPhaseSetting;
 import org.openhab.binding.myenergi.internal.model.ZappiSummary;
 import org.openhab.binding.myenergi.internal.util.ZappiHourlyHistoryTypeAdapter;
 import org.slf4j.Logger;
@@ -171,6 +180,7 @@ public class MyenergiApiClient {
             data.addAllHarvis(summary.harvis);
             data.addAllZappis(summary.zappis);
             data.addAllEddis(summary.eddis);
+            data.addAllLibbis(summary.libbis);
         }
     }
 
@@ -259,7 +269,7 @@ public class MyenergiApiClient {
     }
 
     public CommandStatus cancelEddiBoost(long eddiSerialNumber, int heater) throws ApiException {
-        String response = executeApiCall("/cgi-eddi-boost-E" + eddiSerialNumber + "-" + "10" + "-" + heater + "-0");
+        String response = executeApiCall("/cgi-eddi-boost-E" + eddiSerialNumber + "-" + "1" + "-" + heater + "-0");
         try {
             CommandStatus status = GSON.fromJson(response, CommandStatus.class);
             if (status != null) {
@@ -272,32 +282,24 @@ public class MyenergiApiClient {
         }
     }
 
-    public CommandStatus setEddiPriority(long eddiSerialNumber, int heater) throws ApiException {
-        String response = executeApiCall("/cgi-eddi-boost-E" + eddiSerialNumber + "-" + "10" + "-" + heater + "-0");
-        try {
-            CommandStatus status = GSON.fromJson(response, CommandStatus.class);
-            if (status != null) {
-                return status;
-            } else {
-                throw new ApiException("Unexpected JSON response: " + response);
-            }
-        } catch (JsonSyntaxException e) {
-            throw new ApiException("Unable to deserialize JSON response: " + response, e);
-        }
+    public void setEddiPriority(long eddiSerialNumber, int priority) throws ApiException {
+        executeApiCall("/cgi-set-priority-E" + eddiSerialNumber + "-" + priority);
     }
 
-    public CommandStatus setEddiHeaterPriority(long eddiSerialNumber, int heater) throws ApiException {
-        String response = executeApiCall("/cgi-set-heater-priority-E" + eddiSerialNumber + "-" + heater);
+    public void setEddiHeaterPriority(long eddiSerialNumber, int heater) throws ApiException {
+        String path = "/cgi-set-heater-priority-E" + eddiSerialNumber;
+        // the current cpm value has to be sent back together with the new heater
+        String response = executeApiCall(path);
+        int cpm = 0;
         try {
-            CommandStatus status = GSON.fromJson(response, CommandStatus.class);
-            if (status != null) {
-                return status;
-            } else {
-                throw new ApiException("Unexpected JSON response: " + response);
+            JsonObject result = GSON.fromJson(response, JsonObject.class);
+            if (result != null && result.has("cpm")) {
+                cpm = result.get("cpm").getAsInt();
             }
         } catch (JsonSyntaxException e) {
             throw new ApiException("Unable to deserialize JSON response: " + response, e);
         }
+        executeApiCall(path + "-" + heater + "-" + cpm);
     }
 
     public ZappiHourlyHistory getZappiHistoryByHour(long zappiSerialNumber, ZonedDateTime date) throws ApiException {
@@ -411,6 +413,78 @@ public class MyenergiApiClient {
         }
     }
 
+    public void setZappiMinimumGreenLevel(long serialNumber, int level) throws ApiException {
+        executeApiCall("/cgi-set-min-green-Z" + serialNumber + "-" + level);
+    }
+
+    public void setZappiPriority(long serialNumber, int priority) throws ApiException {
+        executeApiCall("/cgi-set-priority-Z" + serialNumber + "-" + priority);
+    }
+
+    public void setZappiPhaseSetting(long serialNumber, ZappiPhaseSetting phaseSetting) throws ApiException {
+        executeApiCall("/cgi-zappi-phase-setting-Z" + serialNumber + "-" + phaseSetting.getIntValue());
+    }
+
+    public void unlockZappi(long serialNumber) throws ApiException {
+        executeApiCall("/cgi-jlock-" + serialNumber + "-00000010");
+    }
+
+    public LibbiSummary updateLibbiSummary(long serialNumber) throws ApiException, RecordNotFoundException {
+        String response = executeApiCall("/cgi-jstatus-L" + serialNumber);
+        try {
+            DeviceSummary ds = GSON.fromJson(response, DeviceSummary.class);
+            if (ds == null) {
+                throw new ApiException("Unexpected JSON response: " + response);
+            } else if (ds.libbis.isEmpty()) {
+                throw new RecordNotFoundException("No Libbi with serial number: " + serialNumber);
+            } else {
+                LibbiSummary sum = ds.libbis.get(0);
+                data.updateLibbi(sum);
+                return sum;
+            }
+        } catch (JsonSyntaxException e) {
+            throw new ApiException("Unable to deserialize JSON response: " + response, e);
+        }
+    }
+
+    public void setLibbiMode(long serialNumber, LibbiMode mode) throws ApiException {
+        executeApiCall("/cgi-libbi-mode-L" + serialNumber + "-" + mode.getIntValue());
+    }
+
+    public void setLibbiPriority(long serialNumber, int priority) throws ApiException {
+        executeApiCall("/cgi-set-priority-L" + serialNumber + "-" + priority);
+    }
+
+    public void setEddiOperatingMode(long serialNumber, EddiMode mode) throws ApiException {
+        executeApiCall("/cgi-eddi-mode-E" + serialNumber + "-" + mode.getIntValue());
+    }
+
+    /**
+     * Sums up the hourly energy history of a device.
+     *
+     * @param devicePrefix "Z" for Zappi, "E" for Eddi, "L" for Libbi
+     * @param from start of the period in UTC
+     * @param hours length of the period
+     */
+    public EnergyTotals getEnergyTotals(String devicePrefix, long serialNumber, ZonedDateTime from, long hours)
+            throws ApiException {
+        String response = executeApiCall("/cgi-jdayhour-" + devicePrefix + serialNumber + "-" + from.getYear() + "-"
+                + from.getMonthValue() + "-" + from.getDayOfMonth() + "-" + from.getHour() + "-" + hours);
+        try {
+            JsonObject result = GSON.fromJson(response, JsonObject.class);
+            if (result != null) {
+                for (Map.Entry<String, JsonElement> entry : result.entrySet()) {
+                    if (entry.getValue() instanceof JsonArray slots) {
+                        return new EnergyTotals(slots);
+                    }
+                }
+            }
+            throw new ApiException("Unexpected JSON response: " + response);
+        } catch (JsonSyntaxException e) {
+            throw new ApiException("Unable to deserialize JSON response: " + response, e);
+        }
+    }
+
     private String executeApiCall(String path) throws ApiException {
         String result = "";
         try {
@@ -441,11 +515,11 @@ public class MyenergiApiClient {
                         while ((innerLoop < 2) && !client.isStopped()) {
                             innerLoop++;
                             Request request = client.newRequest(url.toString()).method(HttpMethod.GET);
-                            request.header(HttpHeader.ACCEPT, "application/json, text/plain, */*");
-                            request.header(HttpHeader.ACCEPT_ENCODING, "gzip, deflate");
-                            request.header(HttpHeader.CONNECTION, "keep-alive");
-                            request.header(HttpHeader.CONTENT_TYPE, "application/json; utf-8");
-                            request.header(HttpHeader.USER_AGENT, API_USER_AGENT);
+                            request.headers(headers -> headers.put(HttpHeader.ACCEPT, "application/json, text/plain, */*"));
+                            request.headers(headers -> headers.put(HttpHeader.ACCEPT_ENCODING, "gzip, deflate"));
+                            request.headers(headers -> headers.put(HttpHeader.CONNECTION, "keep-alive"));
+                            request.headers(headers -> headers.put(HttpHeader.CONTENT_TYPE, "application/json; utf-8"));
+                            request.headers(headers -> headers.put(HttpHeader.USER_AGENT, API_USER_AGENT));
 
                             logger.debug("sending API request attempt# {}: {}", innerLoop, url.toString());
 

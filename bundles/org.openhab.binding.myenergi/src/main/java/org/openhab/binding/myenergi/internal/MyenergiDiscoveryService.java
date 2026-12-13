@@ -12,12 +12,11 @@
  */
 package org.openhab.binding.myenergi.internal;
 
-import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_BRIDGE;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_EDDI;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_HARVI;
+import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_LIBBI;
 import static org.openhab.binding.myenergi.internal.MyenergiBindingConstants.THING_TYPE_ZAPPI;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +28,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myenergi.internal.handler.MyenergiBridgeHandler;
 import org.openhab.binding.myenergi.internal.model.EddiSummary;
 import org.openhab.binding.myenergi.internal.model.HarviSummary;
+import org.openhab.binding.myenergi.internal.model.LibbiSummary;
 import org.openhab.binding.myenergi.internal.model.ZappiSummary;
 import org.openhab.binding.myenergi.internal.util.ThingPropertyMapper;
 import org.openhab.core.config.discovery.AbstractDiscoveryService;
@@ -52,7 +52,7 @@ public class MyenergiDiscoveryService extends AbstractDiscoveryService implement
 
     private final Logger logger = LoggerFactory.getLogger(MyenergiDiscoveryService.class);
 
-    private static final Set<ThingTypeUID> SUPPORTED_THING_TYPES = Collections.singleton(THING_TYPE_BRIDGE);
+    private static final Set<ThingTypeUID> SUPPORTED_THING_TYPES = MyenergiBindingConstants.SUPPORTED_THING_TYPES_UIDS;
 
     private static final int DISCOVER_TIMEOUT_SECONDS = 5;
     private static final int DISCOVERY_SCAN_DELAY_MINUTES = 1;
@@ -91,8 +91,9 @@ public class MyenergiDiscoveryService extends AbstractDiscoveryService implement
 
     @Override
     public void setThingHandler(@Nullable ThingHandler handler) {
-        if (handler instanceof MyenergiBridgeHandler bridgeHandler) {
-            bridgeUID = bridgeHandler.getUID();
+        if (handler instanceof MyenergiBridgeHandler bridge) {
+            bridgeHandler = bridge;
+            bridgeUID = bridge.getUID();
         }
     }
 
@@ -130,6 +131,7 @@ public class MyenergiDiscoveryService extends AbstractDiscoveryService implement
         bridgeHandler.listEddis().forEach(this::eddiDiscovered);
         bridgeHandler.listZappis().forEach(this::zappiDiscovered);
         bridgeHandler.listHarvis().forEach(this::harviDiscovered);
+        bridgeHandler.listLibbis().forEach(this::libbiDiscovered);
     }
 
     private void eddiDiscovered(EddiSummary device) {
@@ -171,6 +173,20 @@ public class MyenergiDiscoveryService extends AbstractDiscoveryService implement
         Map<String, Object> properties = new HashMap<String, Object>();
         properties.putAll(ThingPropertyMapper.getThingProperties(device));
         thingDiscovered(DiscoveryResultBuilder.create(thingsUID).withLabel("MyEnergi Harvi").withProperties(properties)
+                .withBridge(bridgeUID).build());
+    }
+
+    private void libbiDiscovered(LibbiSummary device) {
+        Long serialNumber = device.serialNumber;
+        logger.debug("Discovered Libbi: {}", serialNumber);
+        if (serialNumber == null) {
+            logger.warn("Discovered Libbi device without serial number, cannot add thing");
+            return;
+        }
+        ThingUID thingsUID = new ThingUID(THING_TYPE_LIBBI, bridgeUID, serialNumber.toString());
+        Map<String, Object> properties = new HashMap<String, Object>();
+        properties.putAll(ThingPropertyMapper.getThingProperties(device));
+        thingDiscovered(DiscoveryResultBuilder.create(thingsUID).withLabel("MyEnergi Libbi").withProperties(properties)
                 .withBridge(bridgeUID).build());
     }
 }

@@ -103,4 +103,55 @@ public class MyenergiEddiActions implements ThingActions {
             throw new IllegalArgumentException("Instance is not a MyEnergiEddiActions class.");
         }
     }
+
+    @RuleAction(label = "setOperatingMode", description = "Stops the Eddi or returns it to normal mode.")
+    public void setOperatingMode(
+            @ActionInput(name = "mode", label = "Mode", description = "STOP or NORMAL.") String mode) {
+        MyenergiEddiHandler h = handler;
+        if (h != null) {
+            h.setOperatingMode(mode);
+        }
+    }
+
+    public static void setOperatingMode(@Nullable ThingActions actions, String mode) {
+        if (actions instanceof MyenergiEddiActions device) {
+            device.setOperatingMode(mode);
+        } else {
+            throw new IllegalArgumentException("Instance is not a MyenergiEddiActions class.");
+        }
+    }
+
+    @RuleAction(label = "setPriority", description = "Sets the diverter priority of the Eddi.")
+    public void setPriority(
+            @ActionInput(name = "priority", label = "Priority", description = "1 is the highest priority.") int priority) {
+        MyenergiEddiHandler h = handler;
+        if (h != null) {
+            h.setPriority(priority);
+        }
+    }
+
+    public static void setPriority(@Nullable ThingActions actions, int priority) {
+        if (actions instanceof MyenergiEddiActions device) {
+            device.setPriority(priority);
+        } else {
+            throw new IllegalArgumentException("Instance is not a MyenergiEddiActions class.");
+        }
+    }
+
+    @RuleAction(label = "setHeaterPriority", description = "Selects the heater which is used first.")
+    public void setHeaterPriority(
+            @ActionInput(name = "heater", label = "Heater", description = "1 or 2.") int heater) {
+        MyenergiEddiHandler h = handler;
+        if (h != null) {
+            h.setHeaterPriority(heater);
+        }
+    }
+
+    public static void setHeaterPriority(@Nullable ThingActions actions, int heater) {
+        if (actions instanceof MyenergiEddiActions device) {
+            device.setHeaterPriority(heater);
+        } else {
+            throw new IllegalArgumentException("Instance is not a MyenergiEddiActions class.");
+        }
+    }
 }

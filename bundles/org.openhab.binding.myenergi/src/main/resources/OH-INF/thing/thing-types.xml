@@ -79,14 +79,21 @@
 			<channel id="last-command-status" typeId="last-command-status"/>
 			<channel id="diverter-priority" typeId="diverter-priority"/>
 			<channel id="minimum-green-level" typeId="minimum-green-level"/>
+			<channel id="phase-setting" typeId="phase-setting"/>
 			<channel id="grid-power" typeId="grid-power"/>
 			<channel id="generated-power" typeId="generated-power"/>
 			<channel id="diverted-power" typeId="diverted-power"/>
 			<channel id="consumed-power" typeId="consumed-power"/>
 			<channel id="charge-added" typeId="charge-added"/>
-			<channel id="smart-boost-duration" typeId="boost-duration"/>
+			<channel id="energy-green-today" typeId="energy-green-today"/>
+			<channel id="energy-boost-today" typeId="energy-boost-today"/>
+			<channel id="energy-total-today" typeId="energy-total-today"/>
+			<channel id="grid-import-today" typeId="grid-import-today"/>
+			<channel id="grid-export-today" typeId="grid-export-today"/>
+			<channel id="generated-today" typeId="generated-today"/>
+			<channel id="smart-boost-time" typeId="boost-time"/>
 			<channel id="smart-boost-charge" typeId="boost-charge"/>
-			<channel id="timed-boost-duration" typeId="boost-duration"/>
+			<channel id="timed-boost-time" typeId="boost-time"/>
 			<channel id="timed-boost-charge" typeId="boost-charge"/>
 			<channel id="clamp-name1" typeId="clamp-name"/>
 			<channel id="clamp-power1" typeId="clamp-power"/>
@@ -105,6 +112,7 @@
 		<properties>
 			<property name="serialNumber"/>
 			<property name="firmwareVersion"/>
+			<property name="thingTypeVersion">2</property>
 			<property name="numberOfPhases"/> <!-- The number of phases in this installation -->
 		</properties>
 
@@ -131,11 +139,18 @@
 			<channel id="supply-voltage" typeId="voltage"/>
 			<channel id="supply-frequency" typeId="frequency"/>
 			<channel id="diverter-status" typeId="diverter-status"/>
+			<channel id="operating-mode" typeId="eddi-mode"/>
 			<channel id="diverter-priority" typeId="diverter-priority"/>
 			<channel id="phase" typeId="phase"/>
 			<channel id="grid-power" typeId="grid-power"/>
 			<channel id="boost-mode" typeId="boost-mode"/>
 			<channel id="energy-transferred" typeId="energy-transferred"/>
+			<channel id="energy-green-today" typeId="energy-green-today"/>
+			<channel id="energy-boost-today" typeId="energy-boost-today"/>
+			<channel id="energy-total-today" typeId="energy-total-today"/>
+			<channel id="grid-import-today" typeId="grid-import-today"/>
+			<channel id="grid-export-today" typeId="grid-export-today"/>
+			<channel id="generated-today" typeId="generated-today"/>
 			<channel id="generated-power" typeId="generated-power"/>
 			<channel id="diverted-power" typeId="diverted-power"/>
 			<channel id="boost-remaining" typeId="boost-remaining"/>
@@ -151,6 +166,62 @@
 			<channel id="clamp-power2" typeId="clamp-power"/>
 			<channel id="clamp-name3" typeId="clamp-name"/>
 			<channel id="clamp-power3" typeId="clamp-power"/>
+		</channels>
+
+		<properties>
+			<property name="serialNumber"/>
+			<property name="firmwareVersion"/>
+			<property name="thingTypeVersion">1</property>
+		</properties>
+
+		<config-description>
+			<parameter name="refreshInterval" type="integer" required="false" min="5">
+				<label>Refresh Interval</label>
+				<description>Query interval (in seconds) for device measurements (generation, consumption etc.)</description>
+				<default>30</default>
+			</parameter>
+		</config-description>
+
+	</thing-type>
+
+	<thing-type id="libbi">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="bridge"/>
+		</supported-bridge-type-refs>
+
+		<label>Libbi</label>
+		<description>myenergi home battery</description>
+
+		<channels>
+			<channel id="last-updated-time" typeId="last-updated-time"/>
+			<channel id="supply-frequency" typeId="frequency"/>
+			<channel id="supply-voltage" typeId="voltage"/>
+			<channel id="operating-mode" typeId="libbi-mode"/>
+			<channel id="libbi-status" typeId="libbi-status"/>
+			<channel id="state-of-charge" typeId="state-of-charge"/>
+			<channel id="battery-size" typeId="battery-size"/>
+			<channel id="inverter-size" typeId="inverter-size"/>
+			<channel id="diverter-priority" typeId="diverter-priority"/>
+			<channel id="grid-power" typeId="grid-power"/>
+			<channel id="generated-power" typeId="generated-power"/>
+			<channel id="diverted-power" typeId="diverted-power"/>
+			<channel id="clamp-name1" typeId="clamp-name"/>
+			<channel id="clamp-power1" typeId="clamp-power"/>
+			<channel id="clamp-name2" typeId="clamp-name"/>
+			<channel id="clamp-power2" typeId="clamp-power"/>
+			<channel id="clamp-name3" typeId="clamp-name"/>
+			<channel id="clamp-power3" typeId="clamp-power"/>
+			<channel id="clamp-name4" typeId="clamp-name"/>
+			<channel id="clamp-power4" typeId="clamp-power"/>
+			<channel id="clamp-name5" typeId="clamp-name"/>
+			<channel id="clamp-power5" typeId="clamp-power"/>
+			<channel id="clamp-name6" typeId="clamp-name"/>
+			<channel id="clamp-power6" typeId="clamp-power"/>
+			<channel id="grid-import-today" typeId="grid-import-today"/>
+			<channel id="grid-export-today" typeId="grid-export-today"/>
+			<channel id="generated-today" typeId="generated-today"/>
+			<channel id="battery-charge-today" typeId="battery-charge-today"/>
+			<channel id="battery-discharge-today" typeId="battery-discharge-today"/>
 		</channels>
 
 		<properties>
@@ -307,7 +378,6 @@
 		<description>The current charging mode of the device</description>
 		<state readOnly="false">
 			<options>
-				<option value="0">Boost</option>
 				<option value="1">Fast</option>
 				<option value="2">Eco</option>
 				<option value="3">Eco+</option>
@@ -339,11 +409,11 @@
 		<state readOnly="true">
 			<options>
 				<option value="A">EV Disconnected</option>
-				<option value="B1">Awaiting Surplus</option>
-				<option value="B2">Charge Complete</option>
-				<option value="C1">Transitory - unknown</option>
-				<option value="C2">Charging Max Power</option>
-				<option value="F">Fault/Restart</option>
+				<option value="B1">EV Connected</option>
+				<option value="B2">Waiting for EV</option>
+				<option value="C1">EV Ready to Charge</option>
+				<option value="C2">Charging</option>
+				<option value="F">Fault</option>
 			</options>
 		</state>
 	</channel-type>
@@ -389,14 +459,27 @@
 		<item-type>Number:Dimensionless</item-type>
 		<label>Minimum Green Level</label>
 		<description>The minimum percentage of green energy to allow charging</description>
-		<state readOnly="true" pattern="%d %%"/>
+		<state readOnly="false" min="0" max="100" step="1" pattern="%d %%"/>
 	</channel-type>
 
-	<channel-type id="boost-duration">
-		<item-type>Number:Time</item-type>
-		<label>Boost Duration</label>
-		<description>The requested boost duration for smart or timed boosting</description>
-		<state readOnly="false" pattern="%s"/>
+	<channel-type id="phase-setting">
+		<item-type>String</item-type>
+		<label>Phase Setting</label>
+		<description>Single phase, three phase or automatic phase switching</description>
+		<state readOnly="false">
+			<options>
+				<option value="AUTO">Automatic</option>
+				<option value="SINGLE_PHASE">Single Phase</option>
+				<option value="THREE_PHASE">Three Phase</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="boost-time">
+		<item-type>String</item-type>
+		<label>Boost Time</label>
+		<description>The boost time of day (HH:mm) for smart or timed boosting</description>
+		<state readOnly="true" pattern="%s"/>
 	</channel-type>
 
 	<channel-type id="temperature1">
@@ -451,5 +534,189 @@
 		<label>Boost Mode</label>
 		<description>Boost Mode</description>
 		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="energy-green-today">
+		<item-type>Number:Energy</item-type>
+		<label>Green Energy Today</label>
+		<description>Solar energy used by the device today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="energy-boost-today">
+		<item-type>Number:Energy</item-type>
+		<label>Boost Energy Today</label>
+		<description>Boost energy used by the device today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="energy-total-today">
+		<item-type>Number:Energy</item-type>
+		<label>Total Energy Today</label>
+		<description>Total energy used by the device today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="grid-import-today">
+		<item-type>Number:Energy</item-type>
+		<label>Grid Import Today</label>
+		<description>Energy imported from the grid today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="grid-export-today">
+		<item-type>Number:Energy</item-type>
+		<label>Grid Export Today</label>
+		<description>Energy exported to the grid today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="generated-today">
+		<item-type>Number:Energy</item-type>
+		<label>Generated Energy Today</label>
+		<description>Energy generated today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="battery-charge-today">
+		<item-type>Number:Energy</item-type>
+		<label>Battery Charge Today</label>
+		<description>Energy charged into the battery today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="battery-discharge-today">
+		<item-type>Number:Energy</item-type>
+		<label>Battery Discharge Today</label>
+		<description>Energy discharged from the battery today</description>
+		<state readOnly="true" pattern="%.2f %unit%"/>
+	</channel-type>
+
+	<channel-type id="eddi-mode">
+		<item-type>String</item-type>
+		<label>Operating Mode</label>
+		<description>Stopped or normal operation</description>
+		<state readOnly="false">
+			<options>
+				<option value="STOP">Stopped</option>
+				<option value="NORMAL">Normal</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="libbi-mode">
+		<item-type>String</item-type>
+		<label>Operating Mode</label>
+		<description>Operating mode of the battery</description>
+		<state readOnly="false">
+			<options>
+				<option value="STOP">Stopped</option>
+				<option value="BALANCE">Normal</option>
+				<option value="DRAIN">Export</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="libbi-status">
+		<item-type>String</item-type>
+		<label>Status</label>
+		<description>Current status of the battery</description>
+		<state readOnly="true">
+			<options>
+				<option value="0">Off</option>
+				<option value="1">On</option>
+				<option value="2">Battery Full</option>
+				<option value="4">Idle</option>
+				<option value="5">Charging</option>
+				<option value="6">Discharging</option>
+				<option value="7">Duration Charging</option>
+				<option value="8">Duration Drain</option>
+				<option value="11">Stopped</option>
+				<option value="12">Target Charge</option>
+				<option value="51">Boosting</option>
+				<option value="53">Boosting</option>
+				<option value="55">Boosting</option>
+				<option value="104">Full</option>
+				<option value="253">BMS Upgrading</option>
+				<option value="58">Generation CT Polarity</option>
+				<option value="101">Battery Empty</option>
+				<option value="102">Battery Full</option>
+				<option value="106">Grid CT Lost</option>
+				<option value="107">Local Comms Lost</option>
+				<option value="151">Inverter Undervoltage</option>
+				<option value="152">Inverter Overvoltage</option>
+				<option value="153">Inverter Under Frequency</option>
+				<option value="154">Inverter Over Frequency</option>
+				<option value="156">Battery Lost</option>
+				<option value="157">Battery Undervoltage</option>
+				<option value="158">Battery Voltage Low</option>
+				<option value="159">Battery Voltage High</option>
+				<option value="160">Overload</option>
+				<option value="161">GFCI Over Threshold</option>
+				<option value="163">Fan Fault</option>
+				<option value="164">Bat Under Capacity</option>
+				<option value="165">BMS Discharge Over Current</option>
+				<option value="166">BMS Charge Over Current</option>
+				<option value="167">BMS Over Voltage</option>
+				<option value="168">BMS Over Temperature</option>
+				<option value="169">BMS Discharge Temperature Low</option>
+				<option value="170">Battery Voltage Imbalance</option>
+				<option value="171">BMS Communications Fault</option>
+				<option value="172">BMS Under Voltage</option>
+				<option value="173">BMS Charge Temperature Low</option>
+				<option value="174">BMS Voltage High</option>
+				<option value="175">BMS Temperature High</option>
+				<option value="176">Grid CT Polarity</option>
+				<option value="183">Inv Comms Lost</option>
+				<option value="184">Controller Undervoltage</option>
+				<option value="185">Controller Overvoltage</option>
+				<option value="186">Controller Under Frequency</option>
+				<option value="187">Controller Over Frequency</option>
+				<option value="201">Soft Timeout</option>
+				<option value="202">Internal Voltage Short</option>
+				<option value="203">GFCI Sensor Fault</option>
+				<option value="205">Bus Low Fault</option>
+				<option value="206">Bus High Fault</option>
+				<option value="207">Bus Short Fault</option>
+				<option value="208">PV ISO Under</option>
+				<option value="209">PV Input Short Circuit</option>
+				<option value="210">Bypass Relay Fault</option>
+				<option value="211">Inverter Overcurrent</option>
+				<option value="212">Inverter DC Over</option>
+				<option value="213">Ambient Over Temperature</option>
+				<option value="214">Sink Over Temperature</option>
+				<option value="215">Grid Relay Fault</option>
+				<option value="216">Discharge Overcurrent</option>
+				<option value="217">Charge Overcurrent</option>
+				<option value="219">Inverter Abnormal</option>
+				<option value="220">EPS Relay Fault</option>
+				<option value="232">SCI Fault</option>
+				<option value="233">SoC Recovery</option>
+				<option value="234">Calibration Charge</option>
+				<option value="251">Upgrading DSP</option>
+				<option value="252">Upgrading ARM</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="state-of-charge">
+		<item-type>Number:Dimensionless</item-type>
+		<label>State of Charge</label>
+		<description>Charge level of the battery</description>
+		<state readOnly="true" pattern="%d %%"/>
+	</channel-type>
+
+	<channel-type id="battery-size">
+		<item-type>Number:Energy</item-type>
+		<label>Battery Size</label>
+		<description>Capacity of the battery</description>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="inverter-size">
+		<item-type>Number:Power</item-type>
+		<label>Inverter Size</label>
+		<description>Power of the inverter</description>
+		<state readOnly="true" pattern="%.0f %unit%"/>
 	</channel-type>
 </thing:thing-descriptions>

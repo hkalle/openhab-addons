@@ -31,6 +31,7 @@ public class MyenergiData {
     private List<HarviSummary> harvis = new ArrayList<HarviSummary>();
     private List<ZappiSummary> zappis = new ArrayList<ZappiSummary>();
     private List<EddiSummary> eddis = new ArrayList<EddiSummary>();
+    private List<LibbiSummary> libbis = new ArrayList<LibbiSummary>();
     private String activeServer = "";
     private @Nullable String firmwareVersion = "";
 
@@ -104,6 +105,8 @@ public class MyenergiData {
     public void clear() {
         harvis = new ArrayList<HarviSummary>();
         zappis = new ArrayList<ZappiSummary>();
+        eddis = new ArrayList<EddiSummary>();
+        libbis = new ArrayList<LibbiSummary>();
         activeServer = "";
         firmwareVersion = "";
     }
@@ -166,6 +169,29 @@ public class MyenergiData {
             // we don't do anything if the device doesn't already exist in the list.
         }
         harvis.add(device);
+    }
+
+    public List<LibbiSummary> getLibbis() {
+        return libbis;
+    }
+
+    public LibbiSummary getLibbiBySerialNumber(long serialNumber) throws RecordNotFoundException {
+        for (LibbiSummary device : libbis) {
+            Long deviceSerialNumber = device.serialNumber;
+            if (deviceSerialNumber != null && serialNumber == deviceSerialNumber) {
+                return device;
+            }
+        }
+        throw new RecordNotFoundException();
+    }
+
+    public void addAllLibbis(List<LibbiSummary> list) {
+        libbis.addAll(list);
+    }
+
+    public void updateLibbi(LibbiSummary device) {
+        libbis.remove(device);
+        libbis.add(device);
     }
 
     @Override

@@ -40,6 +40,9 @@ public class DeviceSummary {
     @SerializedName("harvi")
     public List<HarviSummary> harvis = new ArrayList<>();
 
+    @SerializedName("libbi")
+    public List<LibbiSummary> libbis = new ArrayList<>();
+
     @SerializedName("asn")
     @Nullable
     public String activeServer;

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<update:update-descriptions bindingId="myenergi"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:update="https://openhab.org/schemas/update-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/update-description/v1.0.0 https://openhab.org/schemas/update-description-1.0.0.xsd">
+
+	<thing-type uid="myenergi:zappi">
+		<instruction-set targetVersion="1">
+			<add-channel id="phase-setting">
+				<type>myenergi:phase-setting</type>
+			</add-channel>
+		</instruction-set>
+		<instruction-set targetVersion="2">
+			<add-channel id="energy-green-today">
+				<type>myenergi:energy-green-today</type>
+			</add-channel>
+			<add-channel id="energy-boost-today">
+				<type>myenergi:energy-boost-today</type>
+			</add-channel>
+			<add-channel id="energy-total-today">
+				<type>myenergi:energy-total-today</type>
+			</add-channel>
+			<add-channel id="grid-import-today">
+				<type>myenergi:grid-import-today</type>
+			</add-channel>
+			<add-channel id="grid-export-today">
+				<type>myenergi:grid-export-today</type>
+			</add-channel>
+			<add-channel id="generated-today">
+				<type>myenergi:generated-today</type>
+			</add-channel>
+		</instruction-set>
+	</thing-type>
+
+	<thing-type uid="myenergi:eddi">
+		<instruction-set targetVersion="1">
+			<add-channel id="operating-mode">
+				<type>myenergi:eddi-mode</type>
+			</add-channel>
+			<add-channel id="energy-green-today">
+				<type>myenergi:energy-green-today</type>
+			</add-channel>
+			<add-channel id="energy-boost-today">
+				<type>myenergi:energy-boost-today</type>
+			</add-channel>
+			<add-channel id="energy-total-today">
+				<type>myenergi:energy-total-today</type>
+			</add-channel>
+			<add-channel id="grid-import-today">
+				<type>myenergi:grid-import-today</type>
+			</add-channel>
+			<add-channel id="grid-export-today">
+				<type>myenergi:grid-export-today</type>
+			</add-channel>
+			<add-channel id="generated-today">
+				<type>myenergi:generated-today</type>
+			</add-channel>
+		</instruction-set>
+	</thing-type>
+
+</update:update-descriptions>
