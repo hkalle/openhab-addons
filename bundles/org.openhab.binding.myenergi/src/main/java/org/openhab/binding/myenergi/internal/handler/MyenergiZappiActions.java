@@ -12,6 +12,9 @@
  */
 package org.openhab.binding.myenergi.internal.handler;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -130,6 +133,28 @@ public class MyenergiZappiActions implements ThingActions {
         }
     }
 
+    @RuleAction(label = "getEnergyTotals", description = "Returns the energy totals in kWh of one complete day (local time) from the myenergi history. Keys: energy-green, energy-boost, energy-total, grid-import, grid-export, generated, battery-charge, battery-discharge.")
+    public @Nullable Map<String, Double> getEnergyTotals(
+            @ActionInput(name = "date", label = "Date", description = "The day in the format yyyy-MM-dd.") String date) {
+        LocalDate day;
+        try {
+            day = LocalDate.parse(date);
+        } catch (DateTimeParseException e) {
+            logger.warn("Invalid date '{}', expected yyyy-MM-dd", date);
+            return null;
+        }
+        MyenergiZappiHandler h = handler;
+        if (h == null) {
+            return null;
+        }
+        try {
+            return h.getEnergyTotalsForDay(day);
+        } catch (ApiException e) {
+            logger.warn("Couldn't read the energy totals of {} - {}", date, e.getMessage());
+            return null;
+        }
+    }
+
     private void sendBoost(ZappiBoostMode mode, int energyKiloWattHours, @Nullable String departureTime) {
         if (energyKiloWattHours < 0 || (mode != ZappiBoostMode.STOP && energyKiloWattHours == 0)) {
             logger.warn("Invalid boost energy {} kWh", energyKiloWattHours);
@@ -203,6 +228,14 @@ public class MyenergiZappiActions implements ThingActions {
     public static void unlock(@Nullable ThingActions actions) {
         if (actions instanceof MyenergiZappiActions zappi) {
             zappi.unlock();
+        } else {
+            throw new IllegalArgumentException("Instance is not a MyEnergiZappiActions class.");
+        }
+    }
+
+    public static @Nullable Map<String, Double> getEnergyTotals(@Nullable ThingActions actions, String date) {
+        if (actions instanceof MyenergiZappiActions zappi) {
+            return zappi.getEnergyTotals(date);
         } else {
             throw new IllegalArgumentException("Instance is not a MyEnergiZappiActions class.");
         }

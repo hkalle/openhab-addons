@@ -30,6 +30,11 @@ Once the `bridge` is configured with myenergi username and password, the various
 
 For the identifier of the devices, the corresponding serial number is used.
 
+Devices have two optional parameters:
+
+- `refreshInterval` (seconds, default 30, minimum 5): query interval for the measurements.
+- `historyRefreshInterval` (seconds, default 300): query interval for the daily energy totals (`...-today` channels). `0` switches them off, otherwise at least 60.
+
 ```java
 Bridge myenergi:bridge:api "MyEnergi API Bridge" [ hubSerialNumber="<the serial number of the hub>", password="<my password or API key>", refreshInterval=24 ] {
   Thing zappi 21287642 "MyEnergi Zappi" [ refreshInterval=30 ]
@@ -169,6 +174,9 @@ Zappi
   setPriority(int priority)                 // also writable channel diverter-priority
   setPhaseSetting(String phaseSetting)      // "1", "3" or "auto", also channel phase-setting
   unlock()
+  getEnergyTotals(String date)              // returns Map<String,Double> in kWh for the whole day "yyyy-MM-dd" (local time)
+                                            // keys: energy-green, energy-boost, energy-total, grid-import, grid-export,
+                                            // generated, battery-charge, battery-discharge
 
 Eddi 
   setBoost(int heater, int duration)

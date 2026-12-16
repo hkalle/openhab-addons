@@ -16,9 +16,11 @@ import static org.openhab.core.thing.ThingStatus.ONLINE;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -69,7 +71,7 @@ import org.slf4j.LoggerFactory;
 public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler implements ConfigStatusCallback {
 
     private static final int UPDATE_THING_CACHE_TIMEOUT = 3000; // 3 secs
-    private static final Duration HISTORY_REFRESH_INTERVAL = Duration.ofMinutes(5);
+    private static final int MIN_HISTORY_REFRESH_INTERVAL = 60; // secs, 0 switches the history off
 
     // channel id to the history values which are summed up for it
     private static final Map<String, List<String>> HISTORY_CHANNELS = Map.of(
@@ -83,6 +85,7 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
             "battery-discharge-today", List.of("bdp1"));
 
     private Instant nextHistoryUpdate = Instant.MIN;
+    private Duration historyRefreshInterval = Duration.ofMinutes(5);
 
     private final Logger logger = LoggerFactory.getLogger(MyenergiBaseDeviceHandler.class);
     private @Nullable ScheduledFuture<?> measurementPollingJob = null;
@@ -108,6 +111,14 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
                     "@text/offline.conf-error-invalid-refresh-intervals");
             return;
         }
+        if (config.historyRefreshInterval != 0 && config.historyRefreshInterval < MIN_HISTORY_REFRESH_INTERVAL) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+                    "@text/offline.conf-error-invalid-refresh-intervals");
+            return;
+        }
+        // 0 switches the daily energy totals off
+        historyRefreshInterval = Duration.ofSeconds(config.historyRefreshInterval);
+        nextHistoryUpdate = Instant.MIN;
 
         ScheduledFuture<?> job = measurementPollingJob;
         if (job == null || job.isCancelled()) {
@@ -152,12 +163,12 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
     private void updateHistory() {
         String prefix = getHistoryPrefix();
         MyenergiBridgeHandler bh = getBridgeHandler();
-        if (prefix == null || bh == null || Instant.now().isBefore(nextHistoryUpdate)
+        if (prefix == null || bh == null || historyRefreshInterval.isZero() || Instant.now().isBefore(nextHistoryUpdate)
                 || getThing().getChannels().stream().noneMatch(
                         c -> HISTORY_CHANNELS.containsKey(c.getUID().getId()) && isLinked(c.getUID()))) {
             return;
         }
-        nextHistoryUpdate = Instant.now().plus(HISTORY_REFRESH_INTERVAL);
+        nextHistoryUpdate = Instant.now().plus(historyRefreshInterval);
         try {
             EnergyTotals totals = bh.getEnergyTotalsToday(prefix, serialNumber);
             HISTORY_CHANNELS.forEach((channelId, keys) -> updateEnergyState(channelId, totals.getKiloWattHours(keys),
@@ -165,6 +176,26 @@ public abstract class MyenergiBaseDeviceHandler extends BaseThingHandler impleme
         } catch (ApiException e) {
             logger.warn("Couldn't read the energy history of {} - {}", getThing().getUID(), e.getMessage());
         }
+    }
+
+    /**
+     * Returns the energy totals of one complete day (local time of openHAB) in kWh. The keys are the history channel
+     * ids without the "-today" suffix, e.g. "grid-import", "grid-export", "energy-total".
+     *
+     * @param day the day to query
+     * @throws ApiException if the history is not available or the request fails
+     */
+    public Map<String, Double> getEnergyTotalsForDay(LocalDate day) throws ApiException {
+        String prefix = getHistoryPrefix();
+        MyenergiBridgeHandler bh = getBridgeHandler();
+        if (prefix == null || bh == null) {
+            throw new ApiException("No energy history available for " + getThing().getUID());
+        }
+        EnergyTotals totals = bh.getEnergyTotalsForDay(prefix, serialNumber, day);
+        Map<String, Double> result = new TreeMap<>();
+        HISTORY_CHANNELS.forEach((channelId, keys) -> result.put(channelId.replace("-today", ""),
+                totals.getKiloWattHours(keys)));
+        return result;
     }
 
     @Override

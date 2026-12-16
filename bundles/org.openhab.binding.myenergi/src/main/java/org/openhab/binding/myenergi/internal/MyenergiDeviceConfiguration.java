@@ -23,4 +23,6 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 public class MyenergiDeviceConfiguration {
 
     public int refreshInterval = 30; // by default, we refresh the device measurements every 30 secs.
+
+    public int historyRefreshInterval = 300; // by default, we refresh the daily energy totals every 5 minutes, 0 = off
 }

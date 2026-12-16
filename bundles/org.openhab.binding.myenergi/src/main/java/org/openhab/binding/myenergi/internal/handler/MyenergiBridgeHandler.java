@@ -13,9 +13,9 @@
 package org.openhab.binding.myenergi.internal.handler;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.concurrent.ScheduledFuture;
@@ -256,7 +256,15 @@ public class MyenergiBridgeHandler extends BaseBridgeHandler implements ConfigSt
      * @return the energy history of a device since local midnight
      */
     public EnergyTotals getEnergyTotalsToday(String devicePrefix, long serialNumber) throws ApiException {
-        ZonedDateTime midnight = ZonedDateTime.now(timeZoneProvider.getTimeZone()).truncatedTo(ChronoUnit.DAYS);
+        return getEnergyTotalsForDay(devicePrefix, serialNumber, LocalDate.now(timeZoneProvider.getTimeZone()));
+    }
+
+    /**
+     * @return the energy history of a device for one complete day (local time of openHAB)
+     */
+    public EnergyTotals getEnergyTotalsForDay(String devicePrefix, long serialNumber, LocalDate day)
+            throws ApiException {
+        ZonedDateTime midnight = day.atStartOfDay(timeZoneProvider.getTimeZone());
         long hours = Duration.between(midnight, midnight.plusDays(1)).toHours();
         return apiClient.getEnergyTotals(devicePrefix, serialNumber, midnight.withZoneSameInstant(ZoneOffset.UTC),
                 hours);
